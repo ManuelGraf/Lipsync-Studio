@@ -45,6 +45,8 @@ dependencies:
   path: ^1.9.0
   # XFile abstraction used by desktop_drop.
   cross_file: ^0.3.4+2
+  # Audio playback for the transport/preview (Windows desktop supported).
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:

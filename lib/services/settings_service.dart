@@ -17,6 +17,10 @@ class AppSettings {
     this.whisperModel = 'small.en',
     this.whisperModelDir,
     List<MouthShape>? mouthShapes,
+    this.eyeBlinkPath,
+    this.bodyShapePath,
+    this.blinkIntervalMs = 4000,
+    this.blinkMs = 120,
     this.fps = 60,
   }) : mouthShapes = mouthShapes ?? [];
 
@@ -34,6 +38,19 @@ class AppSettings {
   String? whisperModelDir;
 
   List<MouthShape> mouthShapes;
+
+  /// Absolute path to the transparent eye-blink PNG (optional layer).
+  String? eyeBlinkPath;
+
+  /// Absolute path to the body PNG (optional base layer).
+  String? bodyShapePath;
+
+  /// Milliseconds between the start of one auto-generated blink and the next.
+  int blinkIntervalMs;
+
+  /// Duration of each blink, in milliseconds.
+  int blinkMs;
+
   int fps;
 
   Map<String, dynamic> toJson() => {
@@ -44,6 +61,10 @@ class AppSettings {
         'whisperModel': whisperModel,
         'whisperModelDir': whisperModelDir,
         'mouthShapes': mouthShapes.map((s) => s.toJson()).toList(),
+        'eyeBlinkPath': eyeBlinkPath,
+        'bodyShapePath': bodyShapePath,
+        'blinkIntervalMs': blinkIntervalMs,
+        'blinkMs': blinkMs,
         'fps': fps,
       };
 
@@ -57,6 +78,10 @@ class AppSettings {
         mouthShapes: (json['mouthShapes'] as List<dynamic>? ?? [])
             .map((e) => MouthShape.fromJson(e as Map<String, dynamic>))
             .toList(),
+        eyeBlinkPath: json['eyeBlinkPath'] as String?,
+        bodyShapePath: json['bodyShapePath'] as String?,
+        blinkIntervalMs: (json['blinkIntervalMs'] as num?)?.toInt() ?? 4000,
+        blinkMs: (json['blinkMs'] as num?)?.toInt() ?? 120,
         fps: (json['fps'] as num?)?.toInt() ?? 60,
       );
 

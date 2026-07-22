@@ -5,9 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'widgets/character_preview.dart';
 import 'widgets/mouth_shapes_panel.dart';
 import 'widgets/settings_dialog.dart';
-import 'widgets/waveform_view.dart';
+import 'widgets/single_asset_drop_panel.dart';
+import 'widgets/timeline_player.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,35 +75,97 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _mainColumn(BuildContext context) {
+    final warning = state.assetSizeWarning;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _MainDropZone(state: state),
+          // Top: live character preview (left) + input & pipeline status (right).
+          SizedBox(
+            height: 300,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 5, child: CharacterPreview(state: state)),
+                const SizedBox(width: 16),
+                Expanded(
+                  flex: 6,
+                  child: SingleChildScrollView(child: _inputAndStatus(context)),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
-          if (state.inputPath != null) _analysisSection(context),
+          // Transport + scrubbable waveform timeline.
+          TimelinePlayer(state: state),
           const SizedBox(height: 16),
+          if (warning != null) ...[
+            _sizeWarningBanner(context, warning),
+            const SizedBox(height: 12),
+          ],
+          // Asset drop areas.
           MouthShapesPanel(state: state),
+          const SizedBox(height: 12),
+          SingleAssetDropPanel(
+            title: 'Eye blink',
+            icon: Icons.remove_red_eye,
+            hint: 'Transparent PNG for the closed-eye (blink) state.',
+            path: state.settings.eyeBlinkPath,
+            onPick: state.setEyeBlink,
+            onClear: state.clearEyeBlink,
+          ),
+          const SizedBox(height: 12),
+          SingleAssetDropPanel(
+            title: 'Body shape',
+            icon: Icons.accessibility_new,
+            hint: 'Base body layer shown for the whole clip.',
+            path: state.settings.bodyShapePath,
+            onPick: state.setBodyShape,
+            onClear: state.clearBodyShape,
+          ),
         ],
       ),
     );
   }
 
-  Widget _analysisSection(BuildContext context) {
+  Widget _inputAndStatus(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StageRow(label: 'Extract audio', stage: state.extract),
-        _StageRow(label: 'Rhubarb cues', stage: state.rhubarb),
-        _StageRow(label: 'Whisper transcript', stage: state.whisper),
-        const SizedBox(height: 12),
-        if (state.audioInfo != null) _audioAttributes(context),
-        if (state.waveformPeaks != null) ...[
-          const SizedBox(height: 12),
-          WaveformView(peaks: state.waveformPeaks!),
+        _MainDropZone(state: state),
+        if (state.inputPath != null) ...[
+          const SizedBox(height: 16),
+          _StageRow(label: 'Extract audio', stage: state.extract),
+          _StageRow(label: 'Rhubarb cues', stage: state.rhubarb),
+          _StageRow(label: 'Whisper transcript', stage: state.whisper),
+          if (state.audioInfo != null) ...[
+            const SizedBox(height: 12),
+            _audioAttributes(context),
+          ],
         ],
       ],
+    );
+  }
+
+  Widget _sizeWarningBanner(BuildContext context, String message) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.12),
+        border: Border.all(color: Colors.orange),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber, color: Colors.orange, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message,
+                style: const TextStyle(color: Colors.orange, fontSize: 12)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -134,6 +198,8 @@ class HomeScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 8),
           _fpsField(context),
+          const SizedBox(height: 10),
+          _blinkField(context),
           const SizedBox(height: 16),
           _ExportButton(
             icon: Icons.data_object,
@@ -185,6 +251,38 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(width: 6),
         const Tooltip(
           message: 'Must match your DaVinci Resolve project frame rate.',
+          child: Icon(Icons.info_outline, size: 16),
+        ),
+      ],
+    );
+  }
+
+  Widget _blinkField(BuildContext context) {
+    return Row(
+      children: [
+        const Text('Blink every:'),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 70,
+          child: TextFormField(
+            initialValue: (state.settings.blinkIntervalMs / 1000).toString(),
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              isDense: true,
+              border: OutlineInputBorder(),
+              suffixText: 's',
+            ),
+            onChanged: (v) {
+              final secs = double.tryParse(v);
+              if (secs != null && secs > 0) {
+                state.setBlinkInterval((secs * 1000).round());
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        const Tooltip(
+          message: 'How often the eye-blink PNG appears (auto-generated).',
           child: Icon(Icons.info_outline, size: 16),
         ),
       ],

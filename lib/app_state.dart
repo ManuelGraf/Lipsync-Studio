@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'export/fcpxml_builder.dart';
+import 'export/png_size.dart';
 import 'export/srt_builder.dart';
 import 'models/audio_info.dart';
+import 'models/blink.dart';
 import 'models/mouth_cue.dart';
 import 'models/mouth_shape.dart';
 import 'models/transcript_word.dart';
 import 'services/ffmpeg_service.dart';
+import 'services/playback_controller.dart';
 import 'services/rhubarb_service.dart';
 import 'services/settings_service.dart';
 import 'services/tool_locator.dart';
@@ -31,6 +34,9 @@ class StageState {
 class AppState extends ChangeNotifier {
   late SettingsService _settingsService;
   AppSettings settings = AppSettings();
+
+  /// Audio transport driving the timeline playhead and the live preview.
+  final PlaybackController playback = PlaybackController();
 
   // Resolved executable paths (configured path or PATH lookup).
   String? ffmpegExe;
@@ -115,6 +121,7 @@ class AppState extends ChangeNotifier {
 
   // ---- Pipeline ----
   Future<void> loadFile(String path) async {
+    await playback.pause();
     inputPath = path;
     _wavPath = null;
     audioInfo = null;
@@ -142,6 +149,8 @@ class AppState extends ChangeNotifier {
       audioInfo = await svc.probe(path);
       _wavPath = await svc.extractAudio(path);
       waveformPeaks = await compute(_peaksIsolate, _wavPath!);
+      // Load the transport so the timeline + preview go live immediately.
+      await playback.setSource(_wavPath!, audioInfo!.durationSeconds);
       extract.status = StageStatus.done;
       notifyListeners();
     } catch (e) {
@@ -236,6 +245,74 @@ class AppState extends ChangeNotifier {
         orElse: () => 'X');
   }
 
+  // ---- Eye-blink + body layers ----
+  void setEyeBlink(String path) {
+    if (p.extension(path).toLowerCase() != '.png') return;
+    settings.eyeBlinkPath = path;
+    _persist();
+  }
+
+  void clearEyeBlink() {
+    settings.eyeBlinkPath = null;
+    _persist();
+  }
+
+  void setBodyShape(String path) {
+    if (p.extension(path).toLowerCase() != '.png') return;
+    settings.bodyShapePath = path;
+    _persist();
+  }
+
+  void clearBodyShape() {
+    settings.bodyShapePath = null;
+    _persist();
+  }
+
+  void setBlinkInterval(int ms) {
+    if (ms <= 0) return;
+    settings.blinkIntervalMs = ms;
+    _persist();
+  }
+
+  void setBlinkDuration(int ms) {
+    if (ms <= 0) return;
+    settings.blinkMs = ms;
+    _persist();
+  }
+
+  /// Auto-generated blink cues for the current clip length, or empty if there's
+  /// no clip loaded yet.
+  List<BlinkCue> get blinkCues {
+    final dur = audioInfo?.durationSeconds ?? 0;
+    if (dur <= 0) return const [];
+    return generateBlinks(dur,
+        intervalMs: settings.blinkIntervalMs, blinkMs: settings.blinkMs);
+  }
+
+  /// All PNG paths currently assigned across every layer.
+  List<String> get _allAssetPaths => [
+        for (final s in settings.mouthShapes) s.path,
+        if ((settings.eyeBlinkPath ?? '').isNotEmpty) settings.eyeBlinkPath!,
+        if ((settings.bodyShapePath ?? '').isNotEmpty) settings.bodyShapePath!,
+      ];
+
+  /// Non-blocking warning if assigned PNGs don't all share the same pixel size
+  /// (they must, so the layers overlay perfectly in the export). Null if fine.
+  String? get assetSizeWarning {
+    final sizes = <String>{};
+    for (final path in _allAssetPaths) {
+      try {
+        final s = readPngSize(path);
+        sizes.add('${s.width}x${s.height}');
+      } catch (_) {
+        // Ignore unreadable files here; the export path reports those.
+      }
+    }
+    if (sizes.length <= 1) return null;
+    return 'Layer PNGs have different sizes (${sizes.join(", ")}). '
+        'Use one common size so they overlay correctly.';
+  }
+
   // ---- Settings mutations ----
   void setFps(int fps) {
     settings.fps = fps;
@@ -278,6 +355,13 @@ class AppState extends ChangeNotifier {
       projectName: inputPath == null
           ? 'lipsync'
           : p.basenameWithoutExtension(inputPath!),
+      bodyPath: (settings.bodyShapePath ?? '').isEmpty
+          ? null
+          : settings.bodyShapePath,
+      eyePath:
+          (settings.eyeBlinkPath ?? '').isEmpty ? null : settings.eyeBlinkPath,
+      blinkCues: blinkCues,
+      durationSec: audioInfo?.durationSeconds ?? 0,
     );
     return builder.build();
   }
@@ -291,6 +375,12 @@ class AppState extends ChangeNotifier {
         ? 'lipsync'
         : p.basenameWithoutExtension(inputPath!);
     return '$base$extension';
+  }
+
+  @override
+  void dispose() {
+    playback.dispose();
+    super.dispose();
   }
 }
 

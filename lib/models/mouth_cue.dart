@@ -36,4 +36,16 @@ class RhubarbResult {
   /// Distinct mouth-shape letters actually used, sorted.
   List<String> get usedValues =>
       cues.map((c) => c.value).toSet().toList()..sort();
+
+  /// The mouth-shape letter active at time [t] (seconds), or null if [t] falls
+  /// outside every cue. Cues are contiguous and sorted, so a linear scan is
+  /// fine for typical clip lengths.
+  String? valueAt(double t) {
+    for (final c in cues) {
+      if (t >= c.start && t < c.end) return c.value;
+    }
+    // Past the last cue's end: hold the final shape.
+    if (cues.isNotEmpty && t >= cues.last.end) return cues.last.value;
+    return cues.isEmpty ? null : cues.first.value;
+  }
 }
