@@ -39,7 +39,7 @@ class _SingleAssetDropPanelState extends State<SingleAssetDropPanel> {
   bool _hovering = false;
 
   Future<void> _pick() async {
-    final res = await FilePicker.platform.pickFiles(
+    final res = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['png'],
     );

@@ -22,7 +22,7 @@ class _MouthShapesPanelState extends State<MouthShapesPanel> {
   bool _hovering = false;
 
   Future<void> _pick() async {
-    final res = await FilePicker.platform.pickFiles(
+    final res = await FilePicker.pickFiles(
       allowMultiple: true,
       type: FileType.custom,
       allowedExtensions: ['png'],
