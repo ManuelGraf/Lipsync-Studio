@@ -45,14 +45,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   Future<void> _pickExe(TextEditingController c) async {
-    final res = await FilePicker.platform.pickFiles();
+    final res = await FilePicker.pickFiles();
     if (res != null && res.files.single.path != null) {
       setState(() => c.text = res.files.single.path!);
     }
   }
 
   Future<void> _pickDir(TextEditingController c) async {
-    final dir = await FilePicker.platform.getDirectoryPath();
+    final dir = await FilePicker.getDirectoryPath();
     if (dir != null) setState(() => c.text = dir);
   }
 

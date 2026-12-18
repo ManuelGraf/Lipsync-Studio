@@ -358,7 +358,7 @@ class HomeScreen extends StatelessWidget {
     required String extension,
     required String successLabel,
   }) async {
-    final path = await FilePicker.platform.saveFile(
+    final path = await FilePicker.saveFile(
       dialogTitle: 'Save $extension',
       fileName: defaultName,
       type: FileType.custom,
@@ -393,7 +393,7 @@ class _MainDropZoneState extends State<_MainDropZone> {
   bool _hovering = false;
 
   Future<void> _pick() async {
-    final res = await FilePicker.platform.pickFiles();
+    final res = await FilePicker.pickFiles();
     if (res != null && res.files.single.path != null) {
       widget.state.loadFile(res.files.single.path!);
     }
