@@ -33,18 +33,18 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
 
   # Drag-and-drop of files onto the window (desktop).
-  desktop_drop: ^0.5.0
+  desktop_drop: ^0.8.4
   # Native open/save file dialogs.
-  file_picker: ^8.1.7
+  file_picker: ^11.0.3
   # Locate the platform's per-user app-support directory for persistence.
   path_provider: ^2.1.5
   # Path manipulation helpers.
   path: ^1.9.0
   # XFile abstraction used by desktop_drop.
-  cross_file: ^0.3.4+2
+  cross_file: ^0.3.5+5
   # Audio playback for the transport/preview (Windows desktop supported).
   audioplayers: ^6.1.0
 
